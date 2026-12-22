@@ -1,0 +1,30 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() {
+      return signedIn() && request.auth.token.email == 'admin@enatbid.app';
+    }
+    function bid(id) { return get(/databases/$(database)/documents/bids/$(id)).data; }
+
+    match /site/{doc}  { allow read: if true; allow write: if isAdmin(); }
+    match /bids/{id}   { allow read: if true; allow write: if isAdmin(); }
+    match /users/{id} {
+      allow read: if signedIn() && (request.auth.uid == id || isAdmin());
+      allow create, update: if signedIn() && request.auth.uid == id;
+    }
+    match /entries/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.id == id
+        && request.resource.data.status == 'review'
+        && request.resource.data.nums is list
+        && request.resource.data.nums.size() >= 1
+        && request.resource.data.nums.size() <= 10
+        && bid(request.resource.data.bidId).status == 'live'
+        && request.time.toMillis() < bid(request.resource.data.bidId).endMs;
+      allow update, delete: if isAdmin();
+    }
+  }
+}
