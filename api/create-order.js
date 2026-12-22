@@ -14,11 +14,10 @@ export async function POST(request) {
     const ok = entry.nums.every(n => typeof n === 'number' && n >= (bid.min || 0.01) && n <= bid.max);
     if (!ok || new Set(entry.nums).size !== entry.nums.length) return fail('Invalid numbers');
 
-    // the price always comes from the database, never from the browser
     const amount = Math.round(bid.fee * entry.nums.length * 100) / 100;
     const res = await fetch('https://checkout.payment.et/api/v1/orders', {
       method: 'POST',
-      headers: { 'x-api-key': process.env.PAYMENT_API_KEY, 'Content-Type': 'application/json' },
+      headers: { 'x-api-key': (process.env.PAYMENT_API_KEY || '').trim(), 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({
         amount,
         description: `Enat Bid: ${bid.title}`,
@@ -27,8 +26,16 @@ export async function POST(request) {
         metadata: { entryId, userId: user.uid }
       })
     });
-    const order = await res.json();
-    if (!res.ok || !order.paymentUrl) return fail('Payment service error', 502);
+    const text = await res.text();
+    let order;
+    try { order = JSON.parse(text); } catch {
+      console.error('PAYMENT REPLY', res.status, res.url, text.slice(0, 300));
+      return fail(`Payment service replied with a web page (${res.status})`, 502);
+    }
+    if (!res.ok || !order.paymentUrl) {
+      console.error('PAYMENT REPLY', res.status, text.slice(0, 300));
+      return fail(`Payment service error (${res.status})`, 502);
+    }
     await ref.update({ orderId: order.orderId, amount });
     return Response.json({ paymentUrl: order.paymentUrl });
   } catch (e) {
