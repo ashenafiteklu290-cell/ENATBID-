@@ -15,11 +15,12 @@ export async function POST(request) {
     if (!ok || new Set(entry.nums).size !== entry.nums.length) return fail('Invalid numbers');
 
     const amount = Math.round(bid.fee * entry.nums.length * 100) / 100;
-    const res = await fetch('https://checkout.payment.et/api/v1/orders', {
+    const res = await fetch('https://api.pygate.et/v1/orders', {
       method: 'POST',
       headers: { 'x-api-key': (process.env.PAYMENT_API_KEY || '').trim(), 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({
+            body: JSON.stringify({
         amount,
+        callbackUrl: 'https://enatbid-ten.vercel.app/api/payment-callback',
         description: `Enat Bid: ${bid.title}`,
         expiresInSeconds: 600,
         items: [{ name: bid.title, qty: entry.nums.length, price: bid.fee }],
