@@ -4,7 +4,8 @@ import { db } from '../lib/admin.js';
 export async function POST(request) {
   const raw = await request.text();
   const got = Buffer.from(request.headers.get('x-pygate-signature') || '');
-  const want = Buffer.from('sha256=' + crypto.createHmac('sha256', process.env.PAYMENT_API_KEY).update(raw).digest('hex'));
+  const key = (process.env.PAYMENT_API_KEY || '').trim();
+  const want = Buffer.from('sha256=' + crypto.createHmac('sha256', key).update(raw).digest('hex'));
   if (got.length !== want.length || !crypto.timingSafeEqual(got, want))
     return new Response('Bad signature', { status: 401 });
 
@@ -18,7 +19,6 @@ export async function POST(request) {
     const bid = (await t.get(db.doc(`bids/${entry.bidId}`))).data();
     const open = bid && bid.status === 'live' && Date.now() < bid.endMs + 600000;
     if (status === 'REJECTED') update.status = 'rejected';
-    // late or short payments stay "under review" for the admin to check
     else if (status === 'APPROVED' && open && Number(amount) >= entry.amount) update.status = 'approved';
     t.update(ref, update);
   });
