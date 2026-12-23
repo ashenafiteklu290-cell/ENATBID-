@@ -15,27 +15,28 @@ export async function POST(request) {
     if (!ok || new Set(entry.nums).size !== entry.nums.length) return fail('Invalid numbers');
 
     const amount = Math.round(bid.fee * entry.nums.length * 100) / 100;
-    const res = await fetch((process.env.PAYMENT_API_URL || '').trim(), {
+    const res = await fetch('https://checkoutapi.verify.et/v1/deposits', {
       method: 'POST',
-      headers: { 'x-api-key': (process.env.PAYMENT_API_KEY || '').trim(), 'Content-Type': 'application/json' },
+      headers: {
+        Authorization: `Bearer ${(process.env.PAYMENT_API_KEY || '').trim()}`,
+        'Content-Type': 'application/json',
+        'VerifyCheckout-Version': '2026-06-01',
+        'Idempotency-Key': `entry_${entryId}`
+      },
       body: JSON.stringify({
-        amount,
-        callbackUrl: 'https://enatbid-ten.vercel.app/api/payment-callback',
-        description: `Enat Bid: ${bid.title}`,
-        expiresInSeconds: 600,
-        items: [{ name: bid.title, qty: entry.nums.length, price: bid.fee }],
-        metadata: { entryId, userId: user.uid }
+        merchant_customer_id: user.uid,
+        amount: amount.toFixed(2),
+        currency: 'ETB',
+        return_url: 'https://enatbid-ten.vercel.app/'
       })
     });
-    const text = await res.text();
-    let order = {};
-    try { order = JSON.parse(text); } catch {}
-    if (!res.ok || !order.paymentUrl) {
-      console.error('PAYMENT REPLY', res.status, text.slice(0, 300));
-      return fail(`Payment service error (${res.status})`, 502);
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok || !out.data?.checkout_url) {
+      console.error('PAYMENT REPLY', res.status, JSON.stringify(out.error || out));
+      return fail(`Payment service error (${res.status} ${out.error?.code || ''})`, 502);
     }
-    await ref.update({ orderId: order.orderId, amount });
-    return Response.json({ paymentUrl: order.paymentUrl });
+    await ref.update({ orderId: out.data.id, amount });
+    return Response.json({ paymentUrl: out.data.checkout_url });
   } catch (e) {
     console.error(e);
     return fail('Server error', 500);
