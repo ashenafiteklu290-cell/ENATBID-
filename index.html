@@ -476,26 +476,24 @@ function openBid(b){
     h('div',{class:'fld'},h('span',{},'Bid type'),h('div',{class:'seg'},segS,segM)),
     h('label',{class:'fld'},h('span',{},'Your number'),nums,chips,h('small',{},'Use a dot for decimals, e.g. 12.35. The lowest number that nobody else picks wins.')),
     h('div',{class:'tot'},cnt,tot),
-    h('div',{class:'fld'},h('span',{},'Payment method'),mwrap,acct),
-    fld('Transaction ID / reference',ref,'Pay the total above first, then enter the reference you received.'),
-    fld('Payment screenshot (optional)',file),shotPrev,
     fld('Full name',name),fld('Phone number',phone),fld('Gmail / email address',email,'Your entry status will be sent here.'),
     err,
-    h('button',{class:'btn btn-gold',style:'width:100%;margin-top:14px',type:'button',onclick:submit},'Submit my bid'));
-  function submit(){err.textContent='';var p=parse();
-    if(!S.methods.length)return err.textContent='No payment method is available yet.';
+    h('button',{class:'btn btn-gold',style:'width:100%;margin-top:14px',type:'button',onclick:submit},'Pay and submit'));
+  function submit(ev){err.textContent='';var p=parse();
     if(p.bad)return err.textContent='"'+p.bad+'" is not a valid number. Use numbers from '+fmt(b.min||0.01)+' to '+fmt(b.max)+' with up to 2 decimals (e.g. 12.35).';
     if(!p.list.length)return err.textContent='Enter at least one number.';
     if(!multi&&p.raw.length>1)return err.textContent='Single bid allows one number. Switch to Multi bid to play several.';
     if(p.list.length>10)return err.textContent='Multi bid allows up to 10 numbers per entry.';
-    if(!ref.value.trim())return err.textContent='Enter your transaction ID / reference.';
     if(!name.value.trim())return err.textContent='Enter your name.';
     if(!/^[0-9+\s-]{9,16}$/.test(phone.value.trim()))return err.textContent='Enter a valid phone number.';
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim()))return err.textContent='Enter a valid email address.';
     var cur=bidById(b.id);if(!cur||cur.status!=='live'||over(cur))return err.textContent='This bid has just ended.';
     var en={id:uid(),bidId:b.id,name:name.value.trim(),phone:phone.value.trim(),email:email.value.trim(),nums:p.list.sort(function(a,c){return a-c}),methodId:methodId,ref:ref.value.trim(),shot:shot,status:'review',created:Date.now()};
     en.uid=auth.currentUser.uid;
-    db.collection('entries').doc(en.id).set(clean(en)).then(function(){open('m1',done(b,en))}).catch(function(e){err.textContent='Could not send: '+e.code})}
+    var btn=ev&&ev.target;if(btn)btn.disabled=true;err.textContent='Opening the payment page…';
+    db.collection('entries').doc(en.id).set(clean(en)).then(function(){return auth.currentUser.getIdToken()}).then(function(t){
+      return fetch('/api/create-order',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+t},body:JSON.stringify({entryId:en.id})})}).then(function(r){return r.json()}).then(function(d){
+      if(!d.paymentUrl)throw new Error(d.error||'Payment service error');location.href=d.paymentUrl}).catch(function(e){if(btn)btn.disabled=false;err.textContent='Could not start payment: '+e.message})}
   open('m1',form);setMode(false)}
 function done(b,en){return h('div',{class:'ok'},h('div',{class:'big'},'⏳'),h('h2',{style:'margin:0'},'Payment under review'),
   h('p',{style:'color:var(--mute)'},'Thank you, '+en.name.split(' ')[0]+'! Your entry for '+b.title+' was received. We are checking your payment now.'),
@@ -778,7 +776,7 @@ renderAll();
 </script>
 <script>
 (function(){
-var D={"Log in":"ግባ","Log out":"ውጣ","Sign up":"ይመዝገቡ","Password":"የይለፍ ቃል","Create account":"መለያ ፍጠር","I already have an account":"መለያ አለኝ","Create a new account":"አዲስ መለያ ፍጠር","Password needs at least 6 characters.":"የይለፍ ቃል ቢያንስ 6 ፊደላት ይሁን።","This phone already has an account.":"ይህ ስልክ መለያ አለው።","Wrong phone or password.":"ስልክ ወይም የይለፍ ቃል ተሳስቷል።","Draw results":"የዕጣ ውጤቶች","See which numbers were picked and how many times. Shown after a bid ends.":"የትኞቹ ቁጥሮች ስንት ጊዜ እንደተመረጡ ይመልከቱ። ጨረታው ሲያልቅ ይታያል።","Use a dot for decimals, e.g. 12.35. The lowest number that nobody else picks wins.":"ለአስርዮሽ ነጥብ ይጠቀሙ (ለምሳሌ 12.35)። ሌላ ማንም ያልመረጠው ዝቅተኛ ቁጥር ያሸንፋል።",
+var D={"Pay and submit":"ከፍለው ያስገቡ","Opening the payment page…":"የክፍያ ገጹ በመከፈት ላይ…","Log in":"ግባ","Log out":"ውጣ","Sign up":"ይመዝገቡ","Password":"የይለፍ ቃል","Create account":"መለያ ፍጠር","I already have an account":"መለያ አለኝ","Create a new account":"አዲስ መለያ ፍጠር","Password needs at least 6 characters.":"የይለፍ ቃል ቢያንስ 6 ፊደላት ይሁን።","This phone already has an account.":"ይህ ስልክ መለያ አለው።","Wrong phone or password.":"ስልክ ወይም የይለፍ ቃል ተሳስቷል።","Draw results":"የዕጣ ውጤቶች","See which numbers were picked and how many times. Shown after a bid ends.":"የትኞቹ ቁጥሮች ስንት ጊዜ እንደተመረጡ ይመልከቱ። ጨረታው ሲያልቅ ይታያል።","Use a dot for decimals, e.g. 12.35. The lowest number that nobody else picks wins.":"ለአስርዮሽ ነጥብ ይጠቀሙ (ለምሳሌ 12.35)። ሌላ ማንም ያልመረጠው ዝቅተኛ ቁጥር ያሸንፋል።",
 "Numbers picked":"የተመረጡ ቁጥሮች","Number repetition up to the winner":"እስከ አሸናፊው ያሉ ቁጥሮች ድግግሞሽ","No approved entries yet.":"እስካሁን የጸደቀ ተሳትፎ የለም።",
 "Home":"መነሻ","Bids":"ጨረታዎች","How to win":"እንዴት ያሸንፋሉ","Contact":"ያግኙን","Track my bid":"ጨረታዬን ተከታተል","See live bids":"ክፍት ጨረታዎችን ይመልከቱ",
 "Pick the":"","lowest unique":"ዝቅተኛና ያልተደገመ","number.":"ቁጥር ይምረጡ።","Win the prize.":"ሽልማቱን ያሸንፉ።",
