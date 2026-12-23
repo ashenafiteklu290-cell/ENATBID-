@@ -27,7 +27,7 @@ export async function POST(request) {
         merchant_customer_id: user.uid,
         amount: amount.toFixed(2),
         currency: 'ETB',
-        return_url: 'https://enatbid-ten.vercel.app/'
+                return_url: 'https://enatbid.online/'
       })
     });
     const out = await res.json().catch(() => ({}));
